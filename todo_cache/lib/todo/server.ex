@@ -1,8 +1,12 @@
 defmodule Todo.Server do
+  use GenServer, restart: :temporary
 
   def start_link(name) do
-    IO.puts("Starting database server")
-    GenServer.start_link(Todo.Callback, name)
+    GenServer.start_link(Todo.Callback, name, name: via_tuple(name))
+  end
+
+  defp via_tuple(name) do
+    Todo.ProcessRegistry.via_tuple({__MODULE__, name})
   end
 
   def add_entry(pid, entry) do

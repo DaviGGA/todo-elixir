@@ -1,33 +1,26 @@
 defmodule Todo.Cache do
-  use GenServer
-
-  def init(_) do
-    IO.puts("Starting to-do cache.")
-    {:ok, %{}}
-  end
 
   def start_link(_) do
-    GenServer.start_link(__MODULE__, nil, name: __MODULE__)
+    IO.puts("Starting to-do cache.")
+    DynamicSupervisor.start_link(name: __MODULE__, strategy: :one_for_one)
   end
-  def server_process(name), do:
-    GenServer.call(__MODULE__, {:server_process, name})
 
-  def handle_call({:server_process, name}, _from , server_list) do
-    case Map.fetch(server_list, name) do
-      {:ok, pid} ->
-        found_server(pid, server_list)
-      :error ->
-        create_new_server(name, server_list)
+  def server_process(name) do
+    case start_child(name) do
+      {:ok, pid} -> pid
+      {:error, {:already_started, pid}} -> pid
     end
   end
 
-  defp found_server(pid, server_list), do: {:reply, pid, server_list}
-  defp create_new_server(name, server_list) do
-    new_server = Todo.Server.start_link(name)
-    {
-      :reply,
-      new_server,
-      Map.put(server_list,name, new_server)
+  def child_spec(_) do
+    %{
+      id: __MODULE__,
+      start: {__MODULE__, :start_link, [[]]},
+      type: :supervisor
     }
+  end
+
+  defp start_child(name) do
+    DynamicSupervisor.start_child(__MODULE__, {Todo.Server, name})
   end
 end
